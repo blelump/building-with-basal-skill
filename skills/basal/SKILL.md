@@ -5,7 +5,7 @@ description: Write and improve programs that call BASAL, the System One decision
 
 # Writing and improving BASAL programs
 
-BASAL is a judgment model served by `basal-serve` over the *System One* JSON interface. It reads one `state`, answers every question in the request independently and in parallel over that shared state, and returns a calibrated probability distribution over the answers you defined. It does not reason in steps and it does not generate text. Code owns the control flow, the arithmetic, and the policy. BASAL owns the snap judgments.
+BASAL is a judgment model served by `basal-serve` over the *System One* JSON interface. It reads one `state`, answers every question in the request independently and in parallel over that shared state, and returns a calibrated probability distribution over the answers you defined. It does not reason in steps and it does not generate text. Code owns the control flow, the arithmetic, and the policy. BASAL owns the snap judgments. Reach for it when interpretation, ambiguity, or context decides the answer; a stable, unambiguous mapping is a lookup table, and a question that re-implements one adds cost and error for nothing.
 
 A good BASAL question is one a knowledgeable person answers in a second, given the right context. "Does this message convey urgency?" fits. "Analyze this message and decide what to do" does not fit. Break that task into small questions and compose the answers in code.
 
@@ -47,8 +47,11 @@ Keep the questions and the threshold constants together in one file. People revi
 
 ## Write the instructions
 
+The three components divide the work: the `state` holds the information to be judged, the `instructions` define the judgment, and the `criteria` tell the options apart. Keep each fact in exactly one of them — guidance repeated across components drifts apart.
+
 - State the exact condition. BASAL answers the words you wrote. It reads scoping words, negations, and implied conditions at face value.
 - Ask one property per question. Hidden second judgments lower accuracy and confidence.
+- Ask about the state, not the world. "What does the name suggest the service is?" is answerable; "What service is actually running?" is not, unless the state establishes it. Phrase the question at the strength the state supports, and let code treat a suggested answer as a prior, not a fact.
 - Name the part of the state the question judges, with a backticked path: `` `ticket.messages[0].text` ``.
 - Write directly. Avoid double negatives, a property of a property, and any question that needs several hops.
 - Name the narrowest fact that decides the answer. "Does this line pick up mid-sentence?" works better than "Is this line in the same paragraph?"
@@ -75,8 +78,11 @@ Use the same field names on every option or level, so BASAL compares like with l
 
 - **Option keys are shown to the model by default** as `key: description`. Keys that are meaningful words (a service name, a decision name) should stay shown — they carry signal. Send `"option_keys": "hide"` only when the keys are placeholders (`option_1`, `0`, …) and the descriptions alone define the options.
 - A key with a `null` description is shown by itself.
+- **Hold every option to one semantic dimension at one level of abstraction.** A function ("billing"), an implementation ("Python"), and a status ("deprecated") cannot share a Choice — the model would have to guess which axis decides. Split mixed sets into one Choice per dimension and compose them in code.
+- The description defines the option; instances illustrate it. Define each option by the characteristics that distinguish it from its neighbors — an input that matches the meaning belongs even when it matches no listed example, and one that matches an example but not the meaning does not.
 - BASAL can lean toward the first option. Reorder the options on a few test inputs and check that the answer stays the same; put the most common true answer first and the residual option last.
 - Write short concrete instances that look like your real inputs, in the language your real inputs use. An example unrelated to your inputs changes nothing.
+- **Keep the two residuals distinct.** `other`: the state names something identifiable that no option covers — a real answer outside the taxonomy. `unknown`: the state does not establish enough to classify at all — no answer, honestly. Describe each for what it is, offer the ones your data has, and let code read both as "no decision"; forcing a choice between named options manufactures an answer the state does not support.
 
 **Score.** List the levels from low to high. Use two to ten levels, and only as many as you can describe distinctly.
 
@@ -189,6 +195,7 @@ The shipped probabilities are calibrated (per-type temperatures; for basal-2.0 a
 ## Read the answers
 
 - `confidence` is the probability of the chosen answer. It measures how peaked the distribution is; it does not guarantee the answer is correct.
+- An answer judges the state you sent, not the world it came from. State that merely suggests (a name, a label, a third-party claim) supports only a suggested answer, and confidence adds nothing: it scores the answer against your options given your state — it is not independent verification.
 - `score` is the expected level (0 = first level). A score of 1.0 can mean certainty on level 1 or an even split between levels 0 and 2 — read `probabilities` with it. Threshold a score, rank by it, or round it to the nearest level. Do not interpolate a quantity from it.
 - A Noul has no `confidence`. Its distance from 0.5 plays that role. To gate Nouls and Choices with the same code, use `abs(2 * noul - 1)`.
 - When code only needs the best option, take `choice` and skip the threshold. Add a confidence gate only where a wrong answer has a cost.
@@ -216,6 +223,7 @@ Find the question that fails before changing anything. Collect labeled examples,
 | Errors on nested or negated questions | Too much indirection | Ask the direct question. Name the state path. Split into two literal questions and combine in code. |
 | The answer follows text inside the state | The content steers the model | Tighten the criteria. Test adversarial cases. Gate the action on confidence. |
 | Rewording one question trades one error for another | One question weighs several properties | Split it into atomic questions and combine them in code. |
+| A question answers what a lookup table already knows | The mapping is stable and unambiguous | Move it to code. BASAL earns its cost on ambiguity and context, not on stable mappings. |
 | The final decision is wrong while each answer is right | The policy is wrong | Change the weights or thresholds in code. Leave the questions alone. |
 | Results changed with no code change | A pinned model id moved or an alias resolved elsewhere | Pin the model id in every request. Retest labeled examples before moving versions. |
 
@@ -233,12 +241,14 @@ Rules for revising:
 - [ ] Instructions state the exact condition and name state paths in backticks.
 - [ ] Criteria agree with the instructions and point the same direction, with instances that look like real inputs.
 - [ ] Score levels describe situations, stand alone, and carry no numerals.
+- [ ] Every option sits on one semantic dimension at one level of abstraction.
 - [ ] Nouls are phrased so a high value means yes.
-- [ ] Choices that may not cover every input have a well-described "cannot be determined" option or a companion Noul.
+- [ ] Choices that may not cover every input have a well-described "cannot be determined" option or a companion Noul; `other` and `unknown` stay distinct when both are offered.
 - [ ] Option keys are shown unless they are placeholders.
 - [ ] `lang` is set when the state carries no language signal.
-- [ ] Code does all counting, arithmetic, and date comparison.
+- [ ] Code does all counting, arithmetic, date comparison, and every stable, unambiguous mapping.
 - [ ] The state holds only what the questions need.
+- [ ] Questions are scoped to what the state establishes; suggestive state yields suggestive answers, read as priors, not facts.
 - [ ] All questions on the same state travel in one request; `ask_if` marks the conditional ones.
 - [ ] Thresholds come from calibration data (shipped or refit), matched to each action's risk, and low confidence has a fallback.
 - [ ] Noul gates use a yes and no band, not a single cutoff.
