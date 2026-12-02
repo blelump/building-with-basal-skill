@@ -1,20 +1,17 @@
-# Building with Jev
+# Building with Basal
 
-This repo holds an agent skill for writing and improving programs that call Jev, TypeSafe's System One model.
+This repo holds an agent skill for writing and improving programs that call BASAL, the System One decision model ([rkinas/basal](https://github.com/rkinas/basal)).
 
 The skill covers these topics:
 
-- question design for Choice, Score, Noul, and Box
-- state structure, including images
-- answer composition in code
-- confidence thresholds
+- question design for Choice, Noul, and Score
+- state structure and what belongs in code, not in the question
+- answer composition: fan-out, confidence-gated routing, calibration thresholds
 - diagnosis of questions that answer wrong or with low confidence
 
-It targets `jev-1.14` and `jev-1.13`. Images and Box questions are experimental in the TypeSafe API, and the skill marks them that way.
+It targets the `basal-2.0` family (`mini`, `4.5B`, `max`) served over `POST /v1/systemone`. It is adapted from [dbreunig/building-with-jev-skill](https://github.com/dbreunig/building-with-jev-skill), Drew Breunig's skill for the Jev model, rewritten against BASAL's actual API and feature set.
 
-TypeSafe publishes its own agent skill at [typesafe-ai/skills](https://github.com/typesafe-ai/skills). That skill covers the API and helps you find places to use TypeSafe. This skill focuses on writing questions, composing answers, and fixing questions that fail.
-
-The skill lives in [`skills/jev/SKILL.md`](skills/jev/SKILL.md). Guidance for images and Box questions lives in [`skills/jev/references/images-and-box.md`](skills/jev/references/images-and-box.md), and the agent reads it only when a task uses images.
+The skill lives in [`skills/basal/SKILL.md`](skills/basal/SKILL.md).
 
 ## Install
 
@@ -23,8 +20,8 @@ The skill lives in [`skills/jev/SKILL.md`](skills/jev/SKILL.md). Guidance for im
 Run these two commands inside Claude Code:
 
 ```
-/plugin marketplace add dbreunig/building-with-jev-skill
-/plugin install jev@building-with-jev
+/plugin marketplace add blelump/building-with-basal-skill
+/plugin install basal@building-with-basal
 ```
 
 ### Skills CLI
@@ -32,7 +29,7 @@ Run these two commands inside Claude Code:
 The [skills CLI](https://github.com/vercel-labs/skills) installs the skill into Claude Code, Codex, Cursor, and other agents:
 
 ```bash
-npx skills add dbreunig/building-with-jev-skill
+npx skills add blelump/building-with-basal-skill
 ```
 
 ### Manual
@@ -40,14 +37,14 @@ npx skills add dbreunig/building-with-jev-skill
 Copy the skill folder into your personal skills directory:
 
 ```bash
-git clone https://github.com/dbreunig/building-with-jev-skill
-cp -r building-with-jev-skill/skills/jev ~/.claude/skills/jev
+git clone https://github.com/blelump/building-with-basal-skill
+cp -r building-with-basal-skill/skills/basal ~/.claude/skills/basal
 ```
 
 ## Use
 
-Claude loads the skill on its own when a task involves Jev or TypeSafe questions. You can also invoke it by name with `/jev`.
+Claude loads the skill on its own when a task involves BASAL or System One questions. You can also invoke it by name with `/basal`.
 
 ## Sources
 
-The guidance draws on the [TypeSafe docs](https://docs.typesafe.ai). `SKILL.md` lists the specific pages.
+The guidance draws on the [BASAL docs](https://github.com/rkinas/basal/tree/main/docs). `SKILL.md` lists the specific pages.
